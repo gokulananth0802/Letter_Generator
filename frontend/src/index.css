@@ -81,6 +81,22 @@ body {
   }
 }
 
+.form-group select {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 15px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-group select:focus {
+  border-color: #F7941D;
+  box-shadow: 0 0 0 3px rgba(247, 148, 29, 0.15);
+}
+
 /* Main Layout Wrapper */
 .app-container {
   width: 100%;
@@ -160,8 +176,186 @@ body {
   font-weight: 400;
 }
 
+/* ================================
+   DOCUMENT SELECTOR
+================================ */
+
+.document-selector{
+    margin:28px 0;
+}
+
+.selector-label{
+    display:block;
+    margin-bottom:10px;
+    font-size:.95rem;
+    font-weight:600;
+    color:#444;
+    letter-spacing:.3px;
+}
+
+/* Wrapper */
+
+.select-wrapper{
+    position:relative;
+}
+
+/* Main Select */
+
+.document-select{
+
+    appearance:none;
+    -webkit-appearance:none;
+    -moz-appearance:none;
+
+    width:100%;
+    height:56px;
+
+    padding:0 55px 0 18px;
+
+    border:none;
+
+    border-radius:16px;
+
+    background:rgba(255,255,255,.95);
+
+    box-shadow:
+        0 8px 30px rgba(0,0,0,.08),
+        inset 0 0 0 1px rgba(0,0,0,.08);
+
+    color:#222;
+
+    font-size:15px;
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:.25s ease;
+
+    backdrop-filter:blur(12px);
+}
+
+/* Hover */
+
+.document-select:hover{
+
+    transform:translateY(-1px);
+
+    box-shadow:
+        0 12px 35px rgba(247,148,29,.18),
+        inset 0 0 0 1px #F7941D;
+}
+
+/* Focus */
+
+.document-select:focus{
+
+    outline:none;
+
+    border:none;
+
+    box-shadow:
+        0 0 0 4px rgba(247,148,29,.18),
+        0 15px 35px rgba(247,148,29,.22);
+
+    transform:translateY(-2px);
+}
+
+/* Arrow */
+
+.select-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.document-select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    width: 100%;
+    height: 56px;
+
+    padding: 0 50px 0 18px; /* leave space for arrow */
+
+    border: none;
+    border-radius: 16px;
+
+    background: rgba(255,255,255,.95);
+
+    cursor: pointer;
+}
+
+/* Hide default IE arrow */
+.document-select::-ms-expand {
+    display: none;
+}
+
+.select-arrow {
+    position: absolute;
+
+    top: 50%;
+    right: 18px;
+
+    transform: translateY(-50%);
+
+    width: 20px;
+    height: 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #F7941D;
+
+    pointer-events: none;
+
+    transition: transform .25s ease;
+}
+
+.select-wrapper:focus-within .select-arrow {
+    transform: translateY(-50%) rotate(180deg);
+}
+/* Rotate on focus */
+
+.select-wrapper:focus-within .select-arrow{
+
+    transform:translateY(-50%) rotate(180deg);
+
+}
+
+/* Options */
+
+.document-select option{
+
+    font-size:15px;
+    padding:12px;
+}
+
+/* Dark Mode Support */
+
+@media (prefers-color-scheme:dark){
+
+.document-select{
+
+    background:#222;
+
+    color:white;
+
+    box-shadow:
+        0 8px 30px rgba(0,0,0,.35),
+        inset 0 0 0 1px rgba(255,255,255,.08);
+
+}
+
+.selector-label{
+
+    color:#ddd;
+
+}
+
+}
 /* ===== Document Type Tab Selector ===== */
-.doc-tabs {
+/* .doc-tabs {
   display: flex;
   gap: 8px;
   margin-bottom: 28px;
@@ -211,7 +405,7 @@ body {
 
 .doc-tab-label {
   white-space: nowrap;
-}
+} */
 
 /* ===== Form Styles ===== */
 .form-section {
