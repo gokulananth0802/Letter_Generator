@@ -1,0 +1,15 @@
+{
+  "name": "letter-generator-root",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "start": "npm start --prefix backend",
+    "server": "npm run server --prefix backend",
+    "client": "npm run dev --prefix frontend",
+    "dev": "concurrently \"npm run server --prefix backend\" \"npm run client\"",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  }
+}
