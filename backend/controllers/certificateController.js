@@ -1,5 +1,5 @@
 const { generateCertificatePDF, generateCertificateBuffer } = require('../utils/certificateGenerator');
-const { ZipArchive } = require('archiver');
+const JSZip = require('jszip');
 
 function formatDateToString(d) {
   if (!(d instanceof Date) || isNaN(d.getTime())) return '';
@@ -152,19 +152,7 @@ async function generateBulkCertificates(req, res) {
   }
 
   try {
-    const archive = new ZipArchive({ zlib: { level: 9 } });
-
-    archive.on('error', (err) => {
-      console.error('Archiver error:', err);
-      if (!res.headersSent) {
-        res.status(500).json({ error: 'Failed to generate ZIP archive.' });
-      }
-    });
-
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename="Internship_Certificates.zip"');
-    archive.pipe(res);
-
+    const zip = new JSZip();
     const issueDate = new Date();
 
     const pdfBufferPromises = validatedStudents.map(async (student) => {
@@ -187,10 +175,14 @@ async function generateBulkCertificates(req, res) {
     const pdfResults = await Promise.all(pdfBufferPromises);
 
     for (const result of pdfResults) {
-      archive.append(result.pdfBuffer, { name: result.filename });
+      zip.file(result.filename, result.pdfBuffer);
     }
 
-    await archive.finalize();
+    const zipBuffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="Internship_Certificates.zip"');
+    res.send(zipBuffer);
   } catch (error) {
     console.error('Error generating bulk certificates:', error);
     if (!res.headersSent) {
