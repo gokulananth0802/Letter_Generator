@@ -167,7 +167,7 @@ export default function CertificateForm({ addToast }) {
     // 2. Call Generation API
     setLoading(true);
     try {
-      const response = await fetch('/api/certificate/generate', {
+      const response = await fetch('https://letter-generator-henna.vercel.app/api/certificate/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
