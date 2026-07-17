@@ -4,7 +4,7 @@ const path = require('path');
 
 /**
  * Helper to format a date to DD/MM/YYYY
- * @param {Date|string} dateInput 
+ * @param {Date|string} dateInput
  * @returns {string}
  */
 function formatDate(dateInput) {
@@ -31,7 +31,7 @@ function formatDate(dateInput) {
  * @param {WritableStream} outputStream - Stream to pipe PDF data into
  * @returns {Promise<void>} Resolves when finish event fires, rejects on error.
  */
-function generateCertificatePDF({ name, regNo, startDate, endDate, issueDate, domain, department, keySkills }, outputStream) {
+function generateCertificateBuffer({ name, regNo, startDate, endDate, issueDate, domain, department, keySkills }) {
   return new Promise((resolve, reject) => {
     try {
       // 1. Create a zero-margin A4 PDF Document
@@ -45,13 +45,10 @@ function generateCertificatePDF({ name, regNo, startDate, endDate, issueDate, do
       doc.registerFont('Times-New-Roman', path.join(__dirname, '..', 'assets', 'fonts', 'times.ttf'));
       doc.registerFont('Times-New-Roman-Bold', path.join(__dirname, '..', 'assets', 'fonts', 'timesbd.ttf'));
 
-      // Handle stream errors
+      const chunks = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', (err) => reject(err));
-      outputStream.on('error', (err) => reject(err));
-      outputStream.on('finish', () => resolve());
-
-      // Pipe to output
-      doc.pipe(outputStream);
 
       const logoPath = path.join(__dirname, '..', 'assets', 'logo.jpeg');
       const watermarkPath = path.join(__dirname, '..', 'assets', 'logo_watermark.png');
@@ -152,7 +149,7 @@ function generateCertificatePDF({ name, regNo, startDate, endDate, issueDate, do
          .font('Times-New-Roman-Bold').text(name, { continued: true })
          .font('Times-New-Roman').text(' (Reg No: ', { continued: true })
          .font('Times-New-Roman-Bold').text(regNo, { continued: true })
-         .font('Times-New-Roman').text(') has successfully completed an internship program with ', { continued: true })
+         .font('Times-New-Roman').text(') has successfully completed an internship at ', { continued: true })
          .font('Times-New-Roman-Bold').text('ARPINA SOLUTIONS PVT LTD', { continued: true })
          .font('Times-New-Roman').text(' from ', { continued: true })
          .font('Times-New-Roman-Bold').text(formattedStartDate, { continued: true })
@@ -242,6 +239,21 @@ function generateCertificatePDF({ name, regNo, startDate, endDate, issueDate, do
   });
 }
 
+async function generateCertificatePDF(details, outputStream) {
+  try {
+    const buffer = await generateCertificateBuffer(details);
+    return new Promise((resolve, reject) => {
+      outputStream.on('error', (err) => reject(err));
+      outputStream.on('finish', () => resolve());
+      outputStream.write(buffer);
+      outputStream.end();
+    });
+  } catch (error) {
+    throw error;
+  }
+}
+
 module.exports = {
-  generateCertificatePDF
+  generateCertificatePDF,
+  generateCertificateBuffer
 };

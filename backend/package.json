@@ -8,6 +8,7 @@
     "server": "nodemon server.js"
   },
   "dependencies": {
+    "archiver": "^8.0.0",
     "express": "^5.2.1",
     "pdfkit": "^0.19.1"
   },
@@ -15,6 +16,9 @@
     "nodemon": "^3.1.14"
   },
   "nodemonConfig": {
-    "ignore": ["*.pdf", "node_modules/*"]
+    "ignore": [
+      "*.pdf",
+      "node_modules/*"
+    ]
   }
 }
