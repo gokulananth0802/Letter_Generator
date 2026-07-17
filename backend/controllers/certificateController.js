@@ -167,7 +167,7 @@ async function generateBulkCertificates(req, res) {
 
     const issueDate = new Date();
 
-    for (const student of validatedStudents) {
+    const pdfBufferPromises = validatedStudents.map(async (student) => {
       const pdfBuffer = await generateCertificateBuffer({
         name: student.name,
         regNo: student.regNo,
@@ -181,7 +181,13 @@ async function generateBulkCertificates(req, res) {
 
       const safeName = student.name.replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `${safeName}_Internship_Certificate.pdf`;
-      archive.append(pdfBuffer, { name: filename });
+      return { pdfBuffer, filename };
+    });
+
+    const pdfResults = await Promise.all(pdfBufferPromises);
+
+    for (const result of pdfResults) {
+      archive.append(result.pdfBuffer, { name: result.filename });
     }
 
     await archive.finalize();

@@ -176,10 +176,15 @@ export default function CertificateForm({ addToast }) {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        const errorMsg = errorData.details
-          ? errorData.details.join(' ')
-          : errorData.error || 'Failed to generate PDF';
+        let errorMsg = `Server error (${response.status})`;
+        try {
+          const errorData = await response.json();
+          errorMsg = errorData.details
+            ? errorData.details.join(' ')
+            : errorData.error || errorMsg;
+        } catch {
+          // Fallback if not JSON
+        }
         throw new Error(errorMsg);
       }
 
@@ -234,21 +239,27 @@ export default function CertificateForm({ addToast }) {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        if (errorData.details && Array.isArray(errorData.details)) {
-          const limit = 3;
-          const displayErrors = errorData.details.slice(0, limit);
-          const remaining = errorData.details.length - limit;
-          displayErrors.forEach((err) => {
-            addToast('danger', err);
-          });
-          if (remaining > 0) {
-            addToast('danger', `... and ${remaining} more validation errors. Please check your Excel data.`);
+        let errorMsg = `Server error (${response.status})`;
+        try {
+          const errorData = await response.json();
+          if (errorData.details && Array.isArray(errorData.details)) {
+            const limit = 3;
+            const displayErrors = errorData.details.slice(0, limit);
+            const remaining = errorData.details.length - limit;
+            displayErrors.forEach((err) => {
+              addToast('danger', err);
+            });
+            if (remaining > 0) {
+              addToast('danger', `... and ${remaining} more validation errors. Please check your Excel data.`);
+            }
+            return;
+          } else {
+            errorMsg = errorData.error || errorMsg;
           }
-        } else {
-          throw new Error(errorData.error || 'Failed to generate bulk certificates.');
+        } catch {
+          // Fallback if not JSON
         }
-        return;
+        throw new Error(errorMsg);
       }
 
       const contentDisposition = response.headers.get('content-disposition');

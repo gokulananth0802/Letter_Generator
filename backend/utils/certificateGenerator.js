@@ -17,6 +17,23 @@ function formatDate(dateInput) {
   return `${day}/${month}/${year}`;
 }
 
+const assetCache = {};
+
+/**
+ * Caches and retrieves files from disk into memory buffers.
+ */
+function getCachedAsset(filePath) {
+  if (assetCache[filePath] !== undefined) {
+    return assetCache[filePath];
+  }
+  if (fs.existsSync(filePath)) {
+    assetCache[filePath] = fs.readFileSync(filePath);
+  } else {
+    assetCache[filePath] = null;
+  }
+  return assetCache[filePath];
+}
+
 /**
  * Generates an Internship Training Certificate PDF and writes it to the outputStream.
  * @param {Object} details 
@@ -42,8 +59,23 @@ function generateCertificateBuffer({ name, regNo, startDate, endDate, issueDate,
       });
 
       // Register Times New Roman fonts
-      doc.registerFont('Times-New-Roman', path.join(__dirname, '..', 'assets', 'fonts', 'times.ttf'));
-      doc.registerFont('Times-New-Roman-Bold', path.join(__dirname, '..', 'assets', 'fonts', 'timesbd.ttf'));
+      const timesFontPath = path.join(__dirname, '..', 'assets', 'fonts', 'times.ttf');
+      const timesBoldFontPath = path.join(__dirname, '..', 'assets', 'fonts', 'timesbd.ttf');
+
+      const timesFontBuffer = getCachedAsset(timesFontPath);
+      const timesBoldFontBuffer = getCachedAsset(timesBoldFontPath);
+
+      if (timesFontBuffer) {
+        doc.registerFont('Times-New-Roman', timesFontBuffer);
+      } else {
+        doc.registerFont('Times-New-Roman', timesFontPath);
+      }
+
+      if (timesBoldFontBuffer) {
+        doc.registerFont('Times-New-Roman-Bold', timesBoldFontBuffer);
+      } else {
+        doc.registerFont('Times-New-Roman-Bold', timesBoldFontPath);
+      }
 
       const chunks = [];
       doc.on('data', (chunk) => chunks.push(chunk));
@@ -54,13 +86,16 @@ function generateCertificateBuffer({ name, regNo, startDate, endDate, issueDate,
       const watermarkPath = path.join(__dirname, '..', 'assets', 'logo_watermark.png');
       const signaturePath = path.join(__dirname, '..', 'assets', 'signature.jpg');
 
+      const logoBuffer = getCachedAsset(logoPath);
+      const watermarkBuffer = getCachedAsset(watermarkPath);
+      const signatureBuffer = getCachedAsset(signaturePath);
+
       const formattedStartDate = formatDate(startDate);
       const formattedEndDate = formatDate(endDate);
       const formattedIssueDate = formatDate(issueDate || new Date());
 
       // 2. Draw Faint Watermark Logo (Centered)
-      if (fs.existsSync(watermarkPath)) {
-        const watermarkBuffer = fs.readFileSync(watermarkPath);
+      if (watermarkBuffer) {
         const watermarkImg = doc.openImage(watermarkBuffer);
         doc.save();
         doc.opacity(0.15); // Watermark
@@ -77,12 +112,11 @@ function generateCertificateBuffer({ name, regNo, startDate, endDate, issueDate,
       doc.rect(0, 0, 595.28, 15).fill('#F7941D');
 
       // 4. Logo image (vertically centered between top bar and accent bar)
-      if (fs.existsSync(logoPath)) {
+      if (logoBuffer) {
         const logoWidth = 300;
         const logoX = (595.28 - logoWidth) / 2;
 
         // Read actual image dimensions to compute rendered height
-        const logoBuffer = fs.readFileSync(logoPath);
         const logoImg = doc.openImage(logoBuffer);
         const logoHeight = (logoImg.height / logoImg.width) * logoWidth;
 
@@ -198,9 +232,9 @@ function generateCertificateBuffer({ name, regNo, startDate, endDate, issueDate,
          .font('Times-New-Roman').text(' for their successful completion of the internship program and appreciate their hard work and commitment.', { continued: false });
 
       // 13. CEO Signature and Details
-      if (fs.existsSync(signaturePath)) {
+      if (signatureBuffer) {
         // signature.png is 274x209 (~1.3:1 ratio), width = 110, height = 84
-        doc.image(signaturePath, 50, 585, { width: 110 });
+        doc.image(signatureBuffer, 50, 585, { width: 110 });
       }
 
       // CEO Details below signature
