@@ -1,4 +1,38 @@
-const { generateExperienceLetterPDF } = require('../utils/experienceLetterGenerator');
+const { generateExperienceLetterBuffer } = require('../utils/experienceLetterGenerator');
+const JSZip = require('jszip');
+
+function formatDateToString(d) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function sanitizeRow(row) {
+  const employeeName = row.employeeName !== undefined && row.employeeName !== null ? String(row.employeeName).trim() : '';
+  const designation = row.designation !== undefined && row.designation !== null ? String(row.designation).trim() : '';
+
+  let joiningDate = row.joiningDate;
+  if (joiningDate instanceof Date) {
+    joiningDate = formatDateToString(joiningDate);
+  } else if (joiningDate !== undefined && joiningDate !== null) {
+    joiningDate = String(joiningDate).trim();
+  } else {
+    joiningDate = '';
+  }
+
+  let leavingDate = row.leavingDate;
+  if (leavingDate instanceof Date) {
+    leavingDate = formatDateToString(leavingDate);
+  } else if (leavingDate !== undefined && leavingDate !== null) {
+    leavingDate = String(leavingDate).trim();
+  } else {
+    leavingDate = '';
+  }
+
+  return { employeeName, designation, joiningDate, leavingDate };
+}
 
 function validateExperiencePayload(body) {
   const errors = [];
@@ -10,13 +44,21 @@ function validateExperiencePayload(body) {
   if (!designation || typeof designation !== 'string' || designation.trim() === '') {
     errors.push('designation must be a non-empty string.');
   }
+
+  let start, end;
   if (!joiningDate || isNaN(Date.parse(joiningDate))) {
     errors.push('joiningDate must be a valid date string.');
+  } else {
+    start = new Date(joiningDate);
   }
+
   if (!leavingDate || isNaN(Date.parse(leavingDate))) {
     errors.push('leavingDate must be a valid date string.');
+  } else {
+    end = new Date(leavingDate);
   }
-  if (joiningDate && leavingDate && new Date(joiningDate) > new Date(leavingDate)) {
+
+  if (start && end && start > end) {
     errors.push('joiningDate cannot be after leavingDate.');
   }
 
@@ -37,7 +79,8 @@ async function generateExperienceLetter(req, res) {
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
 
   try {
-    await generateExperienceLetterPDF({ employeeName, designation, joiningDate, leavingDate }, res);
+    const buffer = await generateExperienceLetterBuffer({ employeeName, designation, joiningDate, leavingDate });
+    res.send(buffer);
   } catch (error) {
     console.error('Error generating experience letter PDF:', error);
     if (!res.headersSent) {
@@ -46,6 +89,76 @@ async function generateExperienceLetter(req, res) {
   }
 }
 
+async function generateBulkExperienceLetters(req, res) {
+  const employees = Array.isArray(req.body) ? req.body : req.body.employees;
+  if (!employees || !Array.isArray(employees) || employees.length === 0) {
+    return res.status(400).json({
+      error: 'Validation failed',
+      details: ['Request body must contain a non-empty array of employees.']
+    });
+  }
+
+  const validatedEmployees = [];
+  const allErrors = [];
+
+  employees.forEach((row, index) => {
+    const sanitized = sanitizeRow(row);
+    const rowErrors = validateExperiencePayload(sanitized);
+    if (rowErrors.length > 0) {
+      const rowNum = index + 1;
+      const employeeLabel = sanitized.employeeName ? `"${sanitized.employeeName}"` : `Row ${rowNum}`;
+      allErrors.push(`Row ${rowNum} (${employeeLabel}): ${rowErrors.join(' ')}`);
+    } else {
+      validatedEmployees.push(sanitized);
+    }
+  });
+
+  if (allErrors.length > 0) {
+    return res.status(400).json({
+      error: 'Validation failed',
+      details: allErrors
+    });
+  }
+
+  try {
+    const zip = new JSZip();
+
+    const pdfBufferPromises = validatedEmployees.map(async (employee) => {
+      const pdfBuffer = await generateExperienceLetterBuffer({
+        employeeName: employee.employeeName,
+        designation: employee.designation,
+        joiningDate: employee.joiningDate,
+        leavingDate: employee.leavingDate
+      });
+      const safeName = employee.employeeName.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `${safeName}_Experience_Letter.pdf`;
+      return { pdfBuffer, filename };
+    });
+
+    const pdfResults = await Promise.all(pdfBufferPromises);
+
+    for (const result of pdfResults) {
+      zip.file(result.filename, result.pdfBuffer);
+    }
+
+    const zipBuffer = await zip.generateAsync({
+      type: 'nodebuffer',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 9 }
+    });
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="Experience_Letters.zip"');
+    res.send(zipBuffer);
+  } catch (error) {
+    console.error('Error generating bulk experience letters:', error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to generate bulk experience letters.' });
+    }
+  }
+}
+
 module.exports = {
-  generateExperienceLetter
+  generateExperienceLetter,
+  generateBulkExperienceLetters
 };

@@ -15,61 +15,82 @@ function formatDate(dateInput) {
   return `${day}/${month}/${year}`;
 }
 
+const assetCache = {};
+
+/**
+ * Caches and retrieves files from disk into memory buffers.
+ */
+function getCachedAsset(filePath) {
+  if (assetCache[filePath] !== undefined) {
+    return assetCache[filePath];
+  }
+  if (fs.existsSync(filePath)) {
+    assetCache[filePath] = fs.readFileSync(filePath);
+  } else {
+    assetCache[filePath] = null;
+  }
+  return assetCache[filePath];
+}
+
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const MARGIN_LEFT = 50;
 const TEXT_WIDTH = PAGE_W - MARGIN_LEFT - 50;
 
 /**
- * Generates a single-page Experience Letter PDF.
+ * Generates an Experience Letter PDF Buffer.
  *
  * @param {Object} details
  * @param {string} details.employeeName
  * @param {string} details.designation
  * @param {Date|string} details.joiningDate
  * @param {Date|string} details.leavingDate
- * @param {WritableStream} outputStream
- * @returns {Promise<void>}
+ * @returns {Promise<Buffer>}
  */
-function generateExperienceLetterPDF(details, outputStream) {
+function generateExperienceLetterBuffer(details) {
   const { employeeName, designation, joiningDate, leavingDate } = details;
-
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ size: 'A4', margin: 0 });
 
-      // Register Times New Roman fonts
-      doc.registerFont('Times-New-Roman', path.join(__dirname, '..', 'assets', 'fonts', 'times.ttf'));
-      doc.registerFont('Times-New-Roman-Bold', path.join(__dirname, '..', 'assets', 'fonts', 'timesbd.ttf'));
+      // Register Times New Roman fonts via asset cache
+      const timesFontPath = path.join(__dirname, '..', 'assets', 'fonts', 'times.ttf');
+      const timesBoldFontPath = path.join(__dirname, '..', 'assets', 'fonts', 'timesbd.ttf');
+      const timesFontBuffer = getCachedAsset(timesFontPath);
+      const timesBoldFontBuffer = getCachedAsset(timesBoldFontPath);
 
+      if (timesFontBuffer) {
+        doc.registerFont('Times-New-Roman', timesFontBuffer);
+      } else {
+        doc.registerFont('Times-New-Roman', timesFontPath);
+      }
+
+      if (timesBoldFontBuffer) {
+        doc.registerFont('Times-New-Roman-Bold', timesBoldFontBuffer);
+      } else {
+        doc.registerFont('Times-New-Roman-Bold', timesBoldFontPath);
+      }
+
+      const chunks = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', (err) => reject(err));
-      outputStream.on('error', (err) => reject(err));
-      outputStream.on('finish', () => resolve());
-
-      doc.pipe(outputStream);
 
       const logoPath = path.join(__dirname, '..', 'assets', 'logo.jpeg');
       const watermarkPath = path.join(__dirname, '..', 'assets', 'logo_watermark.png');
       const signaturePath = path.join(__dirname, '..', 'assets', 'signature.jpg');
 
-      let logoImg = null;
-      if (fs.existsSync(logoPath)) {
-        const logoBuffer = fs.readFileSync(logoPath);
-        logoImg = doc.openImage(logoBuffer);
-      }
-
-      let watermarkImg = null;
-      if (fs.existsSync(watermarkPath)) {
-        const watermarkBuffer = fs.readFileSync(watermarkPath);
-        watermarkImg = doc.openImage(watermarkBuffer);
-      }
+      const logoBuffer = getCachedAsset(logoPath);
+      const watermarkBuffer = getCachedAsset(watermarkPath);
+      const signatureBuffer = getCachedAsset(signaturePath);
 
       const formattedDate = formatDate(new Date());
       const formattedJoiningDate = formatDate(joiningDate);
       const formattedLeavingDate = formatDate(leavingDate);
 
       // Watermark
-      if (watermarkImg) {
+      if (watermarkBuffer) {
+        const watermarkImg = doc.openImage(watermarkBuffer);
         doc.save();
         doc.opacity(0.15);
         const wmWidth = 600;
@@ -83,8 +104,9 @@ function generateExperienceLetterPDF(details, outputStream) {
       doc.rect(0, 0, PAGE_W, 15).fill('#F7941D');
 
       // Logo
-      if (logoImg) {
+      if (logoBuffer) {
         const logoWidth = 300;
+        const logoImg = doc.openImage(logoBuffer);
         const logoHeight = (logoImg.height / logoImg.width) * logoWidth;
         const logoX = (PAGE_W - logoWidth) / 2;
         const headerTop = 25;
@@ -155,15 +177,14 @@ function generateExperienceLetterPDF(details, outputStream) {
          .font('Times-New-Roman').text(' for his/her valuable service and wish his/her success in future endeavors.', { continued: false });
 
       // Signature
-      if (fs.existsSync(signaturePath)) {
+      if (signatureBuffer) {
         y = doc.y + 24;
-        doc.image(signaturePath, MARGIN_LEFT, y, { width: 100 });
+        doc.image(signatureBuffer, MARGIN_LEFT, y, { width: 100 });
       }
 
       y += 70;
       doc.font('Times-New-Roman').fontSize(10)
          .text('Sincerely,', MARGIN_LEFT, y);
-
       y += 22;
       doc.font('Times-New-Roman-Bold').fontSize(10)
          .text('Dinesh Sekar', MARGIN_LEFT, y);
@@ -188,4 +209,24 @@ function generateExperienceLetterPDF(details, outputStream) {
   });
 }
 
-module.exports = { generateExperienceLetterPDF };
+/**
+ * Thin wrapper that retains existing single stream API structure.
+ */
+async function generateExperienceLetterPDF(details, outputStream) {
+  try {
+    const buffer = await generateExperienceLetterBuffer(details);
+    return new Promise((resolve, reject) => {
+      outputStream.on('error', (err) => reject(err));
+      outputStream.on('finish', () => resolve());
+      outputStream.write(buffer);
+      outputStream.end();
+    });
+  } catch (error) {
+    throw error;
+  }
+}
+
+module.exports = {
+  generateExperienceLetterPDF,
+  generateExperienceLetterBuffer
+};

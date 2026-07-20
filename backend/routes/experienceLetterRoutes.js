@@ -1,7 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const { generateExperienceLetter } = require('../controllers/experienceLetterController');
+const { 
+  generateExperienceLetter, 
+  generateBulkExperienceLetters 
+} = require('../controllers/experienceLetterController');
 
 router.post('/generate', generateExperienceLetter);
+router.post('/bulk-generate', generateBulkExperienceLetters);
 
 module.exports = router;
