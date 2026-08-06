@@ -3,37 +3,67 @@ const JSZip = require('jszip');
 
 function formatDateToString(d) {
   if (!(d instanceof Date) || isNaN(d.getTime())) return '';
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
+function parseDateToUTC(dateStr) {
+  if (!dateStr) return null;
+  if (typeof dateStr === 'string') {
+    const trimmed = dateStr.trim();
+    const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (isoMatch) {
+      return new Date(Date.UTC(+isoMatch[1], +isoMatch[2] - 1, +isoMatch[3]));
+    }
+    const dmyMatch = trimmed.match(/^(\d{1,2})[-/\.](\d{1,2})[-/\.](\d{4})/);
+    if (dmyMatch) {
+      return new Date(Date.UTC(+dmyMatch[3], +dmyMatch[2] - 1, +dmyMatch[1]));
+    }
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function getRowValue(row, keys) {
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== null) return row[k];
+  }
+  return '';
+}
+
 function sanitizeRow(row) {
-  const name = row.name !== undefined && row.name !== null ? String(row.name).trim() : '';
-  const regNo = row.regNo !== undefined && row.regNo !== null ? String(row.regNo).trim() : '';
-  
-  let startDate = row.startDate;
-  if (startDate instanceof Date) {
-    startDate = formatDateToString(startDate);
-  } else if (startDate !== undefined && startDate !== null) {
-    startDate = String(startDate).trim();
-  } else {
-    startDate = '';
+  const rawName = getRowValue(row, ['name', 'Name', 'Student Name', 'studentName']);
+  const name = rawName !== '' ? String(rawName).trim() : '';
+
+  const rawRegNo = getRowValue(row, ['regNo', 'Reg No', 'reg_no', 'Registration Number', 'RegNo', 'regno']);
+  const regNo = rawRegNo !== '' ? String(rawRegNo).trim() : '';
+
+  let rawStartDate = getRowValue(row, ['startDate', 'Start Date', 'start_date', 'fromDate', 'From Date', 'from']);
+  let startDate = '';
+  if (rawStartDate instanceof Date) {
+    startDate = formatDateToString(rawStartDate);
+  } else if (rawStartDate !== undefined && rawStartDate !== null && String(rawStartDate).trim() !== '') {
+    startDate = String(rawStartDate).trim();
   }
 
-  let endDate = row.endDate;
-  if (endDate instanceof Date) {
-    endDate = formatDateToString(endDate);
-  } else if (endDate !== undefined && endDate !== null) {
-    endDate = String(endDate).trim();
-  } else {
-    endDate = '';
+  let rawEndDate = getRowValue(row, ['endDate', 'End Date', 'end_date', 'toDate', 'To Date', 'to']);
+  let endDate = '';
+  if (rawEndDate instanceof Date) {
+    endDate = formatDateToString(rawEndDate);
+  } else if (rawEndDate !== undefined && rawEndDate !== null && String(rawEndDate).trim() !== '') {
+    endDate = String(rawEndDate).trim();
   }
 
-  const domain = row.domain !== undefined && row.domain !== null ? String(row.domain).trim() : '';
-  const department = row.department !== undefined && row.department !== null ? String(row.department).trim() : '';
-  const keySkills = row.keySkills !== undefined && row.keySkills !== null ? String(row.keySkills).trim() : '';
+  const rawDomain = getRowValue(row, ['domain', 'Domain', 'Domain Name', 'domainName']);
+  const domain = rawDomain !== '' ? String(rawDomain).trim() : '';
+
+  const rawDept = getRowValue(row, ['department', 'Department', 'dept', 'Dept']);
+  const department = rawDept !== '' ? String(rawDept).trim() : '';
+
+  const rawSkills = getRowValue(row, ['keySkills', 'Key Skills', 'key_skills', 'skills', 'Skills']);
+  const keySkills = rawSkills !== '' ? String(rawSkills).trim() : '';
 
   return { name, regNo, startDate, endDate, domain, department, keySkills };
 }
@@ -50,17 +80,14 @@ function validateCertificatePayload(body) {
     errors.push('regNo must be a non-empty string.');
   }
 
-  let start, end;
-  if (!startDate || isNaN(Date.parse(startDate))) {
-    errors.push('startDate must be a valid date string (e.g. YYYY-MM-DD).');
-  } else {
-    start = new Date(startDate);
+  const start = parseDateToUTC(startDate);
+  if (!startDate || !start) {
+    errors.push('startDate must be a valid date string (e.g. YYYY-MM-DD or DD/MM/YYYY).');
   }
 
-  if (!endDate || isNaN(Date.parse(endDate))) {
-    errors.push('endDate must be a valid date string (e.g. YYYY-MM-DD).');
-  } else {
-    end = new Date(endDate);
+  const end = parseDateToUTC(endDate);
+  if (!endDate || !end) {
+    errors.push('endDate must be a valid date string (e.g. YYYY-MM-DD or DD/MM/YYYY).');
   }
 
   if (start && end && start > end) {

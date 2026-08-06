@@ -54,10 +54,10 @@ export default function CertificateForm({ addToast }) {
     reader.onload = (event) => {
       try {
         const data = new Uint8Array(event.target.result);
-        const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+        const workbook = XLSX.read(data, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet);
+        const json = XLSX.utils.sheet_to_json(worksheet, { raw: false });
 
         if (json.length === 0) {
           addToast('danger', 'The selected Excel file contains no data.');
@@ -167,7 +167,7 @@ export default function CertificateForm({ addToast }) {
     // 2. Call Generation API
     setLoading(true);
     try {
-      const response = await fetch('https://letter-generator-henna.vercel.app/api/certificate/generate', {
+      const response = await fetch('/api/certificate/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

@@ -3,10 +3,27 @@ const JSZip = require('jszip');
 
 function formatDateToString(d) {
   if (!(d instanceof Date) || isNaN(d.getTime())) return '';
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function parseDateToUTC(dateStr) {
+  if (!dateStr) return null;
+  if (typeof dateStr === 'string') {
+    const trimmed = dateStr.trim();
+    const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (isoMatch) {
+      return new Date(Date.UTC(+isoMatch[1], +isoMatch[2] - 1, +isoMatch[3]));
+    }
+    const dmyMatch = trimmed.match(/^(\d{1,2})[-/\.](\d{1,2})[-/\.](\d{4})/);
+    if (dmyMatch) {
+      return new Date(Date.UTC(+dmyMatch[3], +dmyMatch[2] - 1, +dmyMatch[1]));
+    }
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
 }
 
 function sanitizeRow(row) {
@@ -81,19 +98,22 @@ function validateRelievingPayload(body) {
   if (!designation || typeof designation !== 'string' || designation.trim() === '') {
     errors.push('designation must be a non-empty string.');
   }
-  if (!dateOfJoining || isNaN(Date.parse(dateOfJoining))) {
+  const joining = parseDateToUTC(dateOfJoining);
+  if (!dateOfJoining || !joining) {
     errors.push('dateOfJoining must be a valid date string.');
   }
-  if (!letterDate || isNaN(Date.parse(letterDate))) {
+  const letter = parseDateToUTC(letterDate);
+  if (!letterDate || !letter) {
     errors.push('letterDate must be a valid date string.');
   }
-  if (!lastWorkingDate || isNaN(Date.parse(lastWorkingDate))) {
+  const lastWorking = parseDateToUTC(lastWorkingDate);
+  if (!lastWorkingDate || !lastWorking) {
     errors.push('lastWorkingDate must be a valid date string.');
   }
   if (
-    letterDate &&
-    lastWorkingDate &&
-    new Date(letterDate) > new Date(lastWorkingDate)
+    letter &&
+    lastWorking &&
+    letter > lastWorking
   ) {
     errors.push('letterDate cannot be after lastWorkingDate.');
   }

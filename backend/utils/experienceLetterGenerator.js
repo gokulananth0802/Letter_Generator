@@ -7,11 +7,41 @@ const path = require('path');
  */
 function formatDate(dateInput) {
   if (!dateInput) return '';
+
+  if (typeof dateInput === 'string') {
+    const trimmed = dateInput.trim();
+    // Match YYYY-MM-DD or YYYY-MM-DDT...
+    const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (isoMatch) {
+      const year = isoMatch[1];
+      const month = String(isoMatch[2]).padStart(2, '0');
+      const day = String(isoMatch[3]).padStart(2, '0');
+      return `${day}/${month}/${year}`;
+    }
+
+    // Match DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+    const dmyMatch = trimmed.match(/^(\d{1,2})[-/\.](\d{1,2})[-/\.](\d{4})/);
+    if (dmyMatch) {
+      const day = String(dmyMatch[1]).padStart(2, '0');
+      const month = String(dmyMatch[2]).padStart(2, '0');
+      const year = dmyMatch[3];
+      return `${day}/${month}/${year}`;
+    }
+  }
+
   const date = new Date(dateInput);
   if (isNaN(date.getTime())) return String(dateInput);
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
+
+  let day, month, year;
+  if (date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0) {
+    day = String(date.getDate()).padStart(2, '0');
+    month = String(date.getMonth() + 1).padStart(2, '0');
+    year = date.getFullYear();
+  } else {
+    day = String(date.getUTCDate()).padStart(2, '0');
+    month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    year = date.getUTCFullYear();
+  }
   return `${day}/${month}/${year}`;
 }
 
